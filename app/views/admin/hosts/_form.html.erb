@@ -6,6 +6,11 @@
     <p class="admin-field-hint">Must match the identifier reported by the kiosk. Renaming a host disconnects it from existing status and session records.</p>
   </div>
   <div class="admin-field">
+    <%= f.label :kiosk_id, "Diagnostics access" %>
+    <%= f.collection_select :kiosk_id, @kiosks, :id, :name, include_blank: "Administrators only" %>
+    <p class="admin-field-hint">Staff with access to the selected kiosk can view this host’s heartbeat and recent logs.</p>
+  </div>
+  <div class="admin-field">
     <%= f.label :location %>
     <%= f.text_field :location %>
   </div>

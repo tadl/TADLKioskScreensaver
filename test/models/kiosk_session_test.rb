@@ -59,4 +59,18 @@ class KioskSessionTest < ActiveSupport::TestCase
     assert_equal stale.started_at + 12.hours, stale.reload.ended_at
     assert_nil recent.reload.ended_at
   end
+
+  test "a deleted kiosk's history stays unassigned when its slug is reused" do
+    original = Kiosk.create!(name: "Original kiosk", slug: "reused-slug", catalog_url: "https://example.com/first")
+    session = KioskSession.create!(kiosk: original, host: "example-host", started_at: Time.current)
+    original.destroy!
+    replacement = Kiosk.create!(name: "Replacement kiosk", slug: "reused-slug", catalog_url: "https://example.com/second")
+
+    assert_nil session.reload.kiosk
+    assert_equal replacement.slug, session.kiosk_code
+    historical = KioskSession.create!(kiosk_code: replacement.slug, host: "earlier-host", started_at: 1.day.ago)
+    assert_nil historical.reload.kiosk_id
+    current = KioskSession.create!(kiosk_code: replacement.slug, host: "example-host", started_at: Time.current)
+    assert_equal replacement, current.reload.kiosk
+  end
 end

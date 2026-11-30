@@ -23,7 +23,7 @@ class AdminHelpTest < ApplicationSystemTestCase
     actor.update!(name: "Guide Example", image_url: nil)
     role = actor.user_permissions.create!(permission: Permission.find_or_create_by!(name: "manage_slides"))
     role.kiosks = @kiosks
-    auth = OmniAuth::AuthHash.new(provider: "test", uid: "synthetic-help", info: { email: actor.email, name: actor.name })
+    auth = OmniAuth::AuthHash.new(provider: "google_oauth2", uid: actor.google_uid, info: { email: actor.email, name: actor.name })
     Rails.application.env_config["omniauth.auth"] = auth
     stub_const(Object, :GOOGLE_DOMAIN, "example.com") { visit "/auth/test/callback" }
     assert_current_path admin_root_path

@@ -1,9 +1,9 @@
 <section class="admin-panel admin-panel-body admin-form-narrow">
   <h2>Permission details</h2>
-  <div class="admin-flash admin-flash-notice">Permission names are used by application access rules. Renaming or deleting one changes access for everyone assigned to it.</div>
+  <div class="admin-flash admin-flash-notice">Permission names control access for everyone assigned to them. The built-in administrator role uses the fixed name <code>admin</code>.</div>
   <div class="admin-field">
     <%= f.label :name %>
-    <%= f.text_field :name, required: true %>
+    <%= f.text_field :name, required: true, readonly: @record.persisted? && @record.name_in_database == "admin" %>
   </div>
   <div class="admin-field">
     <%= f.label :description %>

@@ -102,29 +102,23 @@ module ApplicationHelper
   end
 
   def kiosk_usage_chart_payload(sessions, start_date, end_date)
-    sessions = Array(sessions)
+    hourly = start_date == end_date
     range_start = start_date.beginning_of_day
-    range_end = [end_date.end_of_day, Time.current].min
-    session_starts = sessions.filter_map do |session|
-      next if session.started_at > range_end
-      next unless session.duration_within(range_start, range_end).positive?
+    now = Time.current
+    range_end = [end_date.end_of_day, now].min
+    counts = Hash.new(0)
+    sessions.each do |session|
+      next unless session.duration_within(range_start, range_end, now: now).positive?
 
-      [session.started_at, range_start].max
+      started_at = [session.started_at, range_start].max
+      counts[hourly ? started_at.hour : started_at.to_date] += 1
     end
 
-    if start_date == end_date
-      hours = (0..23).to_a
-      {
-        labels: hours.map { |hour| "#{hour}:00" },
-        data: hours.map { |hour| session_starts.count { |started_at| started_at.hour == hour && started_at.to_date == start_date } }
-      }
-    else
-      days = (start_date..end_date).to_a
-      {
-        labels: days.map { |day| day.strftime("%b %-d") },
-        data: days.map { |day| session_starts.count { |started_at| started_at.to_date == day } }
-      }
-    end
+    buckets = hourly ? (0..23) : (start_date..end_date)
+    {
+      labels: buckets.map { |bucket| hourly ? "#{bucket}:00" : bucket.strftime("%b %-d") },
+      data: buckets.map { |bucket| counts[bucket] }
+    }
   end
 
   def kiosk_usage_host_stats(host_sessions, start_date, end_date, group_obj = nil)

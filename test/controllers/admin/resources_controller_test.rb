@@ -196,6 +196,9 @@ class Admin::HostsControllerTest < ActionController::TestCase
     post :create, params: { host: { name: "test-host.example.com", location: "Test library", active: true } }
     assert_response :see_other
     host = Host.find_by!(name: "test-host.example.com")
+    patch :update, params: { id: host.id, host: { kiosk_id: kiosks(:one).id } }
+    assert_response :see_other
+    assert_equal kiosks(:one), host.reload.kiosk
     usage = KioskSession.create!(host: host.name, kiosk_code: kiosks(:one).slug, started_at: 1.hour.ago, ended_at: 30.minutes.ago)
     delete :destroy, params: { id: host.id }
     assert_response :see_other
@@ -206,6 +209,10 @@ class Admin::HostsControllerTest < ActionController::TestCase
     @request.session[:user_id] = users(:two).id
     get :index
     assert_response :forbidden
+    host = Host.create!(name: "unassigned-host")
+    patch :update, params: { id: host.id, host: { kiosk_id: kiosks(:one).id } }
+    assert_response :forbidden
+    assert_nil host.reload.kiosk_id
   end
 end
 
@@ -295,12 +302,14 @@ class Admin::DashboardControllerTest < ActionController::TestCase
     assert_select '#overview-status-tab[aria-selected="true"]'
     assert_select '#overview-status-panel:not([hidden])'
     assert_select '#overview-stats-panel[hidden]'
-    assert_select 'input[name="tab"][value="stats"]'
+    assert_select 'turbo-frame#overview-usage-report[loading="lazy"]'
+    assert_select 'input[name="tab"][value="stats"]', count: 0
     assert_not_includes response.body, "Refresh overview"
     assert_not_includes response.body, "Every screen, in sight."
     assert_not_includes response.body, "+ Add slide"
 
     get :index, params: { tab: "stats" }
+    assert_select 'input[name="tab"][value="stats"]'
     assert_select '#overview-stats-tab[aria-selected="true"]'
     assert_select '#overview-stats-panel:not([hidden])'
     assert_select '#overview-status-panel[hidden]'
@@ -341,6 +350,36 @@ class Admin::DashboardControllerTest < ActionController::TestCase
 
     assert_response :success
     assert_equal 1, response.parsed_body.fetch("metrics").fetch("usage_sessions")
+  end
+
+  test "polling counts a moved host once and applies visibility to its latest status" do
+    first, second = kiosks(:one), kiosks(:two)
+    moved = Host.create!(name: "moving-host", kiosk: first)
+    KioskStatus.mark!(kiosk: first, host: moved.name, state: :screensaver)
+    KioskStatus.mark!(kiosk: second, host: moved.name, state: :opac)
+
+    @request.session[:user_id] = users(:one).id
+    get :index, format: :json
+    assert_equal [second.name], response.parsed_body.fetch("kiosks").pluck("name")
+    assert_equal 1, response.parsed_body.dig("metrics", "in_use")
+    assert_equal 0, response.parsed_body.dig("metrics", "screensaver")
+
+    actor = users(:two)
+    grants = actor.user_permissions.first
+    grants.kiosks << first
+    @request.session[:user_id] = actor.id
+    get :index, format: :json
+    assert_empty response.parsed_body.fetch("kiosks")
+
+    grants.kiosks = [second]
+    get :index, format: :json
+    hosts = response.parsed_body.fetch("kiosks").first.fetch("hosts")
+    assert_equal [moved.name], hosts.pluck("host")
+    assert_nil hosts.first.fetch("url")
+
+    moved.update!(kiosk: second)
+    get :index, format: :json
+    assert_equal admin_diagnostic_path(hostname: moved.name), response.parsed_body.dig("kiosks", 0, "hosts", 0, "url")
   end
 
   test "dashboard scopes status and usage to the staff account" do

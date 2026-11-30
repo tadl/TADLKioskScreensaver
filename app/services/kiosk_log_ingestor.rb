@@ -69,7 +69,7 @@ class KioskLogIngestor
       event_message || kind || "(no message)"
     end
 
-    message.to_s.first(MAX_MESSAGE_LENGTH)
+    KioskLog.diagnostic_text(message.to_s).first(MAX_MESSAGE_LENGTH)
   end
 
   def parse_time(value)
@@ -92,15 +92,15 @@ class KioskLogIngestor
       when "message" then MAX_MESSAGE_LENGTH
       else 1_000
       end
+      value = KioskLog.diagnostic_url(value) if KioskLog::URL_FIELDS.include?(key)
       [key, bounded_value(value, limit)]
     end
   end
 
   def bounded_value(value, limit)
     case value
-    when String then value.first(limit)
     when Numeric, TrueClass, FalseClass, NilClass then value
-    else value.to_s.first(limit)
+    else KioskLog.diagnostic_text(value.to_s).first(limit)
     end
   end
 end

@@ -6,6 +6,7 @@
 #
 one:
   email: admin@example.com
+  google_uid: synthetic-admin-id
   encrypted_password: <%= "x" * 60 %>
   name: Admin User
   admin: true
@@ -13,6 +14,7 @@ one:
 
 two:
   email: staff@example.com
+  google_uid: synthetic-staff-id
   encrypted_password: <%= "y" * 60 %>
   name: Staff User
   admin: false

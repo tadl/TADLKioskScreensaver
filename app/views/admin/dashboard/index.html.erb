@@ -59,7 +59,15 @@
     </div>
   </section>
 
-  <%= render "stats" %>
+  <section id="overview-stats-panel" class="admin-panel admin-overview-panel" role="tabpanel" aria-labelledby="overview-stats-tab" tabindex="0" data-overview-target="panel" data-tab="stats" <%= "hidden" unless @active_tab == "stats" %>>
+    <% if @active_tab == "stats" %>
+      <%= render "stats" %>
+    <% else %>
+      <%= turbo_frame_tag "overview-usage-report", loading: :lazy, src: admin_root_path(request.query_parameters.merge(tab: "stats")) do %>
+        <%= link_to "Load usage report", admin_root_path(request.query_parameters.merge(tab: "stats")), data: { turbo_frame: "_top" } %>
+      <% end %>
+    <% end %>
+  </section>
 
   <template data-overview-target="kioskTemplate"><%= render "status_card", kiosk: nil %></template>
   <template data-overview-target="hostTemplate"><%= render "status_host", host: nil %></template>

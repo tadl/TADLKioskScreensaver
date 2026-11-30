@@ -3,6 +3,7 @@
     <tr>
       <%= render "admin/resources/select_all" %>
       <th>Hostname</th>
+      <th>Diagnostics access</th>
       <th>Location</th>
       <th>Status</th>
       <th>Notes</th>
@@ -15,6 +16,7 @@
         <td>
           <%= link_to host.name, admin_host_path(host), class: "admin-record-link" %>
         </td>
+        <td><%= host.kiosk&.name || "Administrators only" %></td>
         <td>
           <%= host.location.presence || "—" %>
         </td>

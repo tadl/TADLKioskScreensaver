@@ -33,6 +33,22 @@ class KioskLogIngestorTest < ActiveSupport::TestCase
     assert_equal "127.0.0.1", log.raw_payload.dig("request", "remote_ip")
   end
 
+  test "removes browser URL queries and fragments from structured fields, messages and stacks" do
+    url = "https://catalog.example.org/search?q=synthetic-query#selection"
+    payload = { "tab_url" => url, "message" => "Could not load #{url}", "stack" => "GET /search?q=synthetic-query from //example.org/client.js#fragment",
+      "source" => "/script.js?cache=synthetic-value", "href" => "https://example:placeholder@example.org/account" }
+
+    KioskLogIngestor.new(payload: payload, kiosk_id: "test-workstation", request_meta: {}).insert!
+    log = KioskLog.find_by!(kiosk_id: "test-workstation")
+    event = log.raw_payload.fetch("event")
+    assert_equal "https://catalog.example.org/search", event.fetch("tab_url")
+    assert_equal "/script.js", event.fetch("source")
+    assert_equal "https://example.org/account", event.fetch("href")
+    assert_equal "Could not load https://catalog.example.org/search", log.message
+    assert_equal "GET /search from //example.org/client.js", event.fetch("stack")
+    assert_not_includes log.raw_payload.to_json, "synthetic-query"
+  end
+
   test "limits batch inserts to prevent runaway clients" do
     payload = {
       "events" => Array.new(KioskLogIngestor::MAX_EVENTS + 1) { |i| { "message" => "event #{i}" } }

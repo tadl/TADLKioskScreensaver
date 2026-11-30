@@ -128,6 +128,19 @@ class ScreensaverControllerTest < ActionDispatch::IntegrationTest
     assert_equal "opac", status.state
   end
 
+  test "assigned and fallback decks preload everything needed to build their public payload" do
+    kiosk = kiosks(:two)
+    fallback = create_slide_with_image!(title: "Fallback", fallback: true)
+    assigned = create_slide_with_image!(title: "Assigned")
+    [fallback, assigned].each do |expected|
+      kiosk.slides << assigned if expected == assigned
+      slides = ScreensaverSlideDeck.new(kiosk: kiosk).slides.load
+      assert_no_queries do
+        assert_equal [expected.title], Slide.screensaver_payload(slides, "https://example.org").pluck(:title)
+      end
+    end
+  end
+
   test "fallback slides respect their display dates" do
     active = create_slide_with_image!(title: "Active Fallback", fallback: true)
     create_slide_with_image!(
@@ -157,6 +170,30 @@ class ScreensaverControllerTest < ActionDispatch::IntegrationTest
     assert_equal stale.started_at + 12.hours, stale.reload.ended_at
     current = KioskSession.find_by!(kiosk_code: kiosk.slug, host: host, ended_at: nil)
     assert_operator current.started_at, :>, 1.minute.ago
+  end
+
+  test "renames and slug reuse keep open sessions separate for the same host" do
+    original = kiosks(:one)
+    old_slug = original.slug
+    host = "shared-host.example.com"
+    get exit_screensaver_path, params: { kiosk: old_slug, host: host }
+    assert_redirected_to original.catalog_url
+    first_session = KioskSession.find_by!(kiosk: original, host: host)
+
+    original.update!(slug: "renamed-kiosk")
+    get exit_screensaver_path, params: { kiosk: original.slug, host: host }
+    assert_redirected_to original.catalog_url
+    assert_equal 1, KioskSession.where(kiosk: original, host: host, ended_at: nil).count
+    replacement = Kiosk.create!(name: "Replacement", slug: old_slug, catalog_url: "https://example.com/replacement")
+    get exit_screensaver_path, params: { kiosk: replacement.slug, host: host }
+    assert_redirected_to replacement.catalog_url
+    second_session = KioskSession.find_by!(kiosk: replacement, host: host)
+
+    get root_path, params: { kiosk: original.slug, host: host }
+    assert_response :success
+    assert first_session.reload.ended_at
+    assert_equal old_slug, first_session.kiosk_code
+    assert_nil second_session.reload.ended_at
   end
 
 end

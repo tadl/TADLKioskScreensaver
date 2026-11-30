@@ -95,7 +95,7 @@ export default class extends Controller {
       kiosk.hosts.forEach(host => {
         const row = this.hostTemplateTarget.content.firstElementChild.cloneNode(true)
         row.dataset.statusId = host.id
-        row.href = host.url
+        if (host.url) row.href = host.url
         row.classList.add(host.state === "opac" ? "is-active" : "is-idle")
         row.title = `${host.host} · ${host.state === "opac" ? "In use" : "Screensaver"}`
         row.setAttribute("aria-label", `${row.title} · ${host.duration}`)

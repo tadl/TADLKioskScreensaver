@@ -19,6 +19,18 @@ class ApplicationHelperTest < ActionView::TestCase
     assert_equal 2.hours, kiosk_session.duration_within(range_start, range_end, now: range_end)
   end
 
+  test "chart buckets preserve local start times and clip sessions spanning the first day" do
+    day = Date.new(2025, 7, 1)
+    start = day.beginning_of_day
+    sessions = [
+      KioskSession.new(started_at: start - 30.minutes, ended_at: start + 30.minutes),
+      KioskSession.new(started_at: start + 1.hour, ended_at: start + 2.hours),
+      KioskSession.new(started_at: start + 1.day, ended_at: start + 1.day + 1.minute)
+    ]
+    assert_equal [1, 1] + [0] * 22, kiosk_usage_chart_payload(sessions, day, day)[:data]
+    assert_equal [2, 1, 0], kiosk_usage_chart_payload(sessions, day, day + 2)[:data]
+  end
+
   test "uses the group's location shortname for location data" do
     group = KioskGroup.new(slug: "display-name", location_shortname: "woodmere")
     @locations_data = [{ "shortname" => "woodmere", "monday" => "9:00 AM to 5:00 PM" }]

@@ -35,6 +35,8 @@ class Admin::DirectUploadsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     blob = ActiveStorage::Blob.find_signed!(response.parsed_body.fetch("signed_id"))
     assert_equal "synthetic-upload.png", blob.filename.to_s
+    assert_not blob.metadata.key?("width")
+    assert_equal "test", blob.custom_metadata[:origin]
     assert response.parsed_body.fetch("direct_upload").fetch("url").present?
   end
 
@@ -57,19 +59,20 @@ class Admin::DirectUploadsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     follow_redirect!
     assert_response :success
-    assert_equal "fake image bytes", response.body
+    assert_equal file_fixture("slide.png").binread, response.body.b
   end
 
   private
 
   def upload_parameters
     { blob: { filename: "synthetic-upload.png", byte_size: 10,
-      checksum: Base64.strict_encode64(Digest::MD5.digest("test bytes")), content_type: "image/png" } }
+      checksum: Base64.strict_encode64(Digest::MD5.digest("test bytes")), content_type: "image/png",
+      metadata: { width: 1920, custom: { origin: "test" } } } }
   end
 
   def sign_in(user)
     Rails.application.env_config["omniauth.auth"] = OmniAuth::AuthHash.new(
-      provider: "test", uid: "synthetic-upload-user",
+      provider: "google_oauth2", uid: user.google_uid,
       info: { email: user.email, name: user.name }
     )
     stub_const(Object, :GOOGLE_DOMAIN, "example.com") { get "/auth/test/callback" }

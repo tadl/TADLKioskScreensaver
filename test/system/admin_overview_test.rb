@@ -20,7 +20,7 @@ class AdminOverviewTest < ApplicationSystemTestCase
     ).fetch("identifier")
     user = users(:one)
     Rails.application.env_config["omniauth.auth"] = OmniAuth::AuthHash.new(
-      provider: "test", uid: "synthetic-overview", info: { email: user.email, name: user.name }
+      provider: "google_oauth2", uid: user.google_uid, info: { email: user.email, name: user.name }
     )
     stub_const(Object, :GOOGLE_DOMAIN, "example.com") { visit "/auth/test/callback" }
     assert_current_path admin_root_path
@@ -46,7 +46,7 @@ class AdminOverviewTest < ApplicationSystemTestCase
       destination = Kiosk.create!(name: name, slug: "overview-#{index}", kiosk_group: group, catalog_url: "https://catalog.example.com/")
       3.times { |host| KioskStatus.mark!(kiosk: destination, host: "branch-#{index}-opac-#{host + 1}", state: host.even? ? :opac : :screensaver) }
     end
-    KioskSession.create!(kiosk_code: kiosk.slug, host: "main-opac-01", started_at: 1.hour.ago, ended_at: 10.minutes.ago)
+    KioskSession.create!(kiosk: kiosk, host: "main-opac-01", started_at: 1.hour.ago, ended_at: 10.minutes.ago)
 
     visit admin_root_path
     assert_selector '#overview-status-tab[aria-selected="true"]'
@@ -93,7 +93,7 @@ class AdminOverviewTest < ApplicationSystemTestCase
     KioskStatus.mark!(kiosk: kiosks(:one), host: "first-opac", state: :opac)
     added = KioskStatus.mark!(kiosk: kiosks(:one), host: "second-opac", state: :opac)
     kiosks(:one).update!(name: "Library <img src=x onerror=window.overviewInjected=true>")
-    KioskSession.create!(kiosk_code: kiosks(:one).slug, host: "first-opac", started_at: 10.minutes.ago)
+    KioskSession.create!(kiosk: kiosks(:one), host: "first-opac", started_at: 10.minutes.ago)
     page.execute_script("window.testOverviewRefresh()")
 
     assert_selector '[data-metric="in_use"]', text: "2", exact_text: true
@@ -123,7 +123,7 @@ class AdminOverviewTest < ApplicationSystemTestCase
       (index.zero? ? 9 : 3).times do |host|
         KioskStatus.mark!(kiosk: kiosk, host: "layout-#{index}-host-#{host}", state: :opac)
       end
-      KioskSession.create!(kiosk_code: kiosk.slug, host: "layout-#{index}-host-0", started_at: 1.hour.ago, ended_at: 10.minutes.ago)
+      KioskSession.create!(kiosk: kiosk, host: "layout-#{index}-host-0", started_at: 1.hour.ago, ended_at: 10.minutes.ago)
     end
 
     [1440, 1370, 1360, 1280].each do |width|

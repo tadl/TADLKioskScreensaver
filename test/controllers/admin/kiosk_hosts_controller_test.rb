@@ -12,7 +12,7 @@ class Admin::KioskHostsControllerTest < ActionController::TestCase
   end
 
   test "allows host details for an accessible kiosk" do
-    KioskStatus.mark!(kiosk: kiosks(:one), host: "allowed-host", state: :screensaver)
+    Host.create!(name: "allowed-host", kiosk: kiosks(:one))
 
     get :show, params: { host: "allowed-host", format: :json }
 
@@ -21,10 +21,41 @@ class Admin::KioskHostsControllerTest < ActionController::TestCase
   end
 
   test "denies host details for an inaccessible kiosk" do
-    KioskStatus.mark!(kiosk: kiosks(:two), host: "hidden-host", state: :screensaver)
+    Host.create!(name: "hidden-host", kiosk: kiosks(:two))
+    KioskStatus.mark!(kiosk: kiosks(:one), host: "hidden-host", state: :screensaver)
 
     get :show, params: { host: "hidden-host", format: :json }
 
+    assert_response :forbidden
+  end
+
+  test "only administrators can read diagnostics for an unassigned host" do
+    host = Host.create!(name: "unassigned-host")
+    KioskStatus.mark!(kiosk: kiosks(:one), host: host.name, state: :screensaver)
+
+    get :show, params: { host: host.name, format: :json }
+    assert_response :forbidden
+
+    @request.session[:user_id] = users(:one).id
+    get :show, params: { host: host.name, format: :json }
+    assert_response :success
+  end
+end
+
+class Admin::DiagnosticsAccessTest < ActionController::TestCase
+  tests Admin::DiagnosticsController
+
+  test "HTML diagnostics follow the inventory assignment when a host moves" do
+    actor = users(:two)
+    actor.user_permissions.first.kiosks << kiosks(:one)
+    @request.session[:user_id] = actor.id
+    host = Host.create!(name: "moving-host", kiosk: kiosks(:one))
+
+    get :show, params: { hostname: host.name }
+    assert_response :success
+
+    host.update!(kiosk: kiosks(:two))
+    get :show, params: { hostname: host.name }
     assert_response :forbidden
   end
 end

@@ -2,6 +2,11 @@
 class Host < ApplicationRecord
   NAME_FORMAT = /\A[a-zA-Z0-9][a-zA-Z0-9._-]*\z/
 
+  # Administrators assign diagnostics access through the host inventory.
+  belongs_to :kiosk, optional: true
+  scope :assigned_to, ->(kiosks) { where(kiosk_id: kiosks.select(:id)) }
+  validates :kiosk, presence: true, if: :kiosk_id?
+
   validates :name,
     presence: true,
     uniqueness: true,

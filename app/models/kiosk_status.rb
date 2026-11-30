@@ -9,22 +9,25 @@ class KioskStatus < ApplicationRecord
   validates :state, presence: true
   validates :state_changed_at, presence: true
 
+  scope :newest_first, -> { order(updated_at: :desc, state_changed_at: :desc, id: :desc) }
+  scope :current_per_host, -> {
+    where(id: KioskStatus.select("DISTINCT ON (host) id").order(:host).newest_first)
+  }
+
   # Records the state shown on the dashboard. Re-entering screensaver refreshes
   # state_changed_at so reboot/direct-load events reset the idle timer.
   def self.mark!(kiosk:, host:, state:, now: Time.zone.now)
     return unless kiosk && host.present?
 
     new_state = state.to_s
-    status = find_or_initialize_by(kiosk: kiosk, host: host)
-
-    if status.new_record? || status.state != new_state
-      status.state = new_state
-      status.state_changed_at = now
-    elsif new_state == "screensaver"
-      status.state_changed_at = now
+    status = where(host: host).newest_first.first
+    if status && status.kiosk_id == kiosk.id
+      return status if status.state == new_state && new_state != "screensaver"
+    else
+      status = find_or_initialize_by(kiosk: kiosk, host: host)
     end
 
-    status.save! if status.changed?
+    status.update!(state: new_state, state_changed_at: now)
     status
   rescue StandardError => e
     Rails.logger.warn(

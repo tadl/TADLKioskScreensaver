@@ -49,6 +49,8 @@ ActiveRecord::Schema[8.1].define(version: 2025062600000001) do
     t.string "name", null: false
     t.text "notes"
     t.datetime "updated_at", null: false
+    t.bigint "kiosk_id"
+    t.index ["kiosk_id"], name: "index_hosts_on_kiosk_id"
     t.index ["name"], name: "index_hosts_on_name", unique: true
   end
 
@@ -106,9 +108,11 @@ ActiveRecord::Schema[8.1].define(version: 2025062600000001) do
     t.integer "slide_fetch_count", default: 0
     t.datetime "started_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "kiosk_id"
     t.index ["kiosk_code", "host", "started_at"], name: "index_kiosk_sessions_on_kiosk_code_and_host_and_started_at"
-    t.index ["kiosk_code", "host"], name: "index_kiosk_sessions_on_open_host", unique: true, where: "((ended_at IS NULL) AND (host IS NOT NULL))"
     t.index ["kiosk_code", "started_at"], name: "index_kiosk_sessions_on_kiosk_code_and_started_at"
+    t.index ["kiosk_id", "host"], name: "index_kiosk_sessions_on_open_kiosk_host", unique: true, where: "((ended_at IS NULL) AND (kiosk_id IS NOT NULL) AND (host IS NOT NULL))"
+    t.index ["kiosk_id", "started_at"], name: "index_kiosk_sessions_on_kiosk_and_start"
     t.index ["started_at"], name: "index_kiosk_sessions_on_started_at"
   end
 
@@ -189,14 +193,18 @@ ActiveRecord::Schema[8.1].define(version: 2025062600000001) do
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
     t.datetime "updated_at", null: false
+    t.string "google_uid"
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "hosts", "kiosks", on_delete: :nullify
   add_foreign_key "kiosk_groups_user_permissions", "kiosk_groups"
   add_foreign_key "kiosk_groups_user_permissions", "user_permissions"
+  add_foreign_key "kiosk_sessions", "kiosks", on_delete: :nullify
   add_foreign_key "kiosk_statuses", "kiosks"
   add_foreign_key "kiosks", "kiosk_groups"
   add_foreign_key "kiosks_slides", "kiosks"
