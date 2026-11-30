@@ -1,8 +1,8 @@
-<section id="overview-stats-panel" class="admin-panel admin-overview-panel" role="tabpanel" aria-labelledby="overview-stats-tab" tabindex="0" data-overview-target="panel" data-tab="stats" <%= "hidden" unless @active_tab == "stats" %>>
+<%= turbo_frame_tag "overview-usage-report" do %>
   <div class="admin-panel-heading">
     <h2>Kiosk usage</h2>
   </div>
-  <%= form_with url: admin_root_path, method: :get, class: "admin-report-filters", data: { controller: "report-filter" } do %>
+  <%= form_with url: admin_root_path, method: :get, class: "admin-report-filters", data: { controller: "report-filter", turbo_frame: "_top" } do %>
     <%= hidden_field_tag :tab, "stats" %>
     <div class="admin-field">
       <%= label_tag :kiosk_group, "Kiosk group" %>
@@ -55,4 +55,4 @@
       <% end %>
     </div>
   <% end %>
-</section>
+<% end %>

@@ -35,8 +35,8 @@ Use synthetic local records for deletion and permission testing.
    again when retrying an upload.
 3. **Kiosks and groups:** edit metadata and content, filter assignment choices,
    move a kiosk between groups, check slide counts, and open a public screensaver
-   preview. Changing kiosk slugs or hostnames has the same historical-linking
-   implications as before.
+   preview. Renaming a kiosk changes its public URL and preserves its usage
+   history. Renaming a hostname disconnects its string-based status and session records.
 4. **Staff access:** review existing role records and their direct kiosk/group
    grants. Check the UI with a scoped staff account as well as an administrator.
    Direct access must not expand to the whole group, shared slides must remain

@@ -80,6 +80,9 @@
 * Kiosk heartbeat and log clients authenticate with the `X-Kiosk-Key` header using `KIOSK_API_PSK`.
 * Global fallback slides are managed by administrators because they can appear on any kiosk.
 * Deleting a host clears its live statuses but preserves historical usage sessions.
+* Administrators can view diagnostics for every host. To share a host’s heartbeat and logs with scoped staff, select its kiosk under **Hosts → Edit → Diagnostics access**. Existing hosts start with administrator-only diagnostics. This assignment can be made centrally while the kiosk is running.
+
+New browser log entries omit URL query strings and fragments. Diagnostics apply the same redaction to older events. Previously stored raw events expire on the configured retention schedule.
 
 ### Initial administrator
 

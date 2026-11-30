@@ -1,6 +1,8 @@
 <%= render "admin/resources/detail_header" %>
 <section class="admin-panel admin-panel-body">
   <dl class="admin-details">
+    <dt>Diagnostics access</dt>
+    <dd><%= @record.kiosk&.name || "Administrators only" %></dd>
     <dt>Location</dt>
     <dd>
       <%= @record.location.presence || "—" %>

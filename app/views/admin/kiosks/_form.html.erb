@@ -9,7 +9,7 @@
     <div class="admin-field">
       <%= f.label :slug %>
       <%= f.text_field :slug, required: true, disabled: @record.persisted? && !current_user.admin? %>
-      <p class="admin-field-hint">Used in kiosk URLs. Changing it can disconnect historical usage from this kiosk.</p>
+      <p class="admin-field-hint">Changing the slug changes kiosk URLs. Recorded usage stays with this kiosk.</p>
     </div>
     <div class="admin-field">
       <%= f.label :catalog_url, "Catalog URL" %>

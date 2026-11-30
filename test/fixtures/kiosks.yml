@@ -2,10 +2,12 @@
 
 one:
   name: East Bay Branch
+  created_at: 2024-01-01 12:00:00
   slug: east-bay
   catalog_url: https://catalog.example.com/east-bay
 
 two:
   name: Main Library
+  created_at: 2024-01-01 12:00:00
   slug: main-library
   catalog_url: https://catalog.example.com/main

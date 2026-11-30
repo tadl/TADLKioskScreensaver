@@ -21,25 +21,14 @@ class Admin::KioskHostsController < ApplicationController
     head :unauthorized unless current_user
   end
 
-  # Non-admins can only view hosts that currently map to kiosks they can access.
-  # Admins can view anything.
   def authorize_kiosk_host!
     return if current_user&.admin?
 
     host = requested_host
     return head :bad_request if host.blank?
 
-    # We *do not* assume Host <-> Kiosk relationships.
-    # Instead: use KioskStatus as the authoritative mapping of host -> kiosk (most recent record).
-    ks = KioskStatus
-      .includes(kiosk: :kiosk_group)
-      .where(host: host)
-      .order(updated_at: :desc, state_changed_at: :desc, id: :desc)
-      .first
+    return if Host.assigned_to(current_user.accessible_kiosks).exists?(name: host)
 
-    return head :not_found unless ks&.kiosk
-
-    head :forbidden unless current_user.accessible_kiosk_ids.include?(ks.kiosk_id)
+    head Host.exists?(name: host) ? :forbidden : :not_found
   end
-
 end

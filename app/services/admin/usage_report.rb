@@ -8,10 +8,10 @@ class Admin::UsageReport
     range_start = date_range.begin.beginning_of_day
     range_end = [date_range.end.end_of_day, Time.current].min
     scope = KioskSession.includes(kiosk: :kiosk_group).overlapping(range_start, range_end)
-    scope = scope.where(kiosk_code: user.accessible_kiosks.select(:slug)) unless user.admin?
+    scope = scope.where(kiosk_id: user.accessible_kiosks.select(:id)) unless user.admin?
     @groups = KioskGroup.where(id: user.accessible_kiosk_group_ids).order(:name).to_a
     @selected_group = groups.find { |group| group.id.to_s == params[:kiosk_group].to_s }
-    scope = scope.where(kiosk_code: selected_group.kiosks.select(:slug)) if selected_group
+    scope = scope.where(kiosk_id: selected_group.kiosks.select(:id)) if selected_group
     @session_scope = scope.order(:started_at, :id)
   end
 

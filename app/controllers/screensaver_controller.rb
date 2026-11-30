@@ -16,12 +16,9 @@ class ScreensaverController < ApplicationController
 
     if host.present?
       now = Time.zone.now
-      KioskSession.close_stale!(now: now, kiosk_code: @kiosk.slug, host: host)
-      KioskSession.where(
-        kiosk_code: @kiosk.slug,
-        host:       host,
-        ended_at:   nil
-      ).update_all(ended_at: now, updated_at: now)
+      sessions = KioskSession.where(kiosk: @kiosk, host: host)
+      sessions.close_stale!(now: now)
+      sessions.where(ended_at: nil).update_all(ended_at: now, updated_at: now)
     end
 
     today  = Date.current
@@ -59,12 +56,10 @@ class ScreensaverController < ApplicationController
 
     if host.present?
       now = Time.zone.now
-      KioskSession.close_stale!(now: now, kiosk_code: kiosk.slug, host: host)
-      KioskSession.find_or_create_by!(
-        kiosk_code: kiosk.slug,
-        host: host,
-        ended_at: nil
-      ) do |kiosk_session|
+      sessions = KioskSession.where(kiosk: kiosk, host: host)
+      sessions.close_stale!(now: now)
+      sessions.find_or_create_by!(ended_at: nil) do |kiosk_session|
+        kiosk_session.kiosk_code = kiosk.slug
         kiosk_session.started_at = now
       end
     end

@@ -14,8 +14,8 @@ class KioskSession < ApplicationRecord
     where(ended_at: nil).where("started_at < ?", now - MAX_DURATION)
   }
 
-  # Associates kiosk_sessions.kiosk_code => kiosks.slug
-  belongs_to :kiosk, primary_key: :slug, foreign_key: :kiosk_code, optional: true
+  belongs_to :kiosk, optional: true
+  before_validation :record_kiosk_identity, on: :create
 
   # Convenience methods
   def kiosk_group
@@ -55,5 +55,17 @@ class KioskSession < ApplicationRecord
         now
       ])
     )
+  end
+
+  private
+
+  def record_kiosk_identity
+    if kiosk_id?
+      self.kiosk_code ||= kiosk&.slug
+    elsif kiosk_code.present? && started_at
+      # Older callers supply only a slug. A replacement kiosk cannot own a
+      # session that started before it existed.
+      self.kiosk = Kiosk.where(slug: kiosk_code).where("created_at <= ?", started_at).first
+    end
   end
 end

@@ -127,7 +127,7 @@ module DemoData
   def create_status_sessions_and_logs(kiosks)
     kiosks.each_with_index do |kiosk, index|
       host_name = kiosk.slug
-      Host.find_or_create_by!(name: host_name)
+      Host.find_or_initialize_by(name: host_name).update!(kiosk: kiosk)
       state = index.even? ? :screensaver : :opac
       KioskStatus.mark!(kiosk: kiosk, host: host_name, state: state, now: (index + 1).minutes.ago)
 
@@ -158,7 +158,7 @@ module DemoData
     5.times do |day_offset|
       started_at = (day_offset + 1).days.ago.change(hour: 9 + index, min: 15)
       KioskSession.find_or_create_by!(
-        kiosk_code: kiosk.slug,
+        kiosk: kiosk,
         host: host_name,
         started_at: started_at
       ) do |session|

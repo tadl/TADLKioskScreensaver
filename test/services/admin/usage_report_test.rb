@@ -20,4 +20,25 @@ class Admin::UsageReportTest < ActiveSupport::TestCase
     assert_includes report.sessions, usage
     assert_nil report.grouped.first.first
   end
+
+  test "reusing a slug does not transfer historical usage between kiosks or groups" do
+    original = kiosks(:one)
+    old_slug = original.slug
+    original_group = KioskGroup.create!(name: "Original group", slug: "original-group")
+    original.update!(kiosk_group: original_group)
+    usage = KioskSession.create!(kiosk: original, host: "original-host", started_at: 1.hour.ago)
+    original.update!(slug: "new-kiosk-code")
+    replacement = Kiosk.create!(name: "Replacement", slug: old_slug, catalog_url: "https://example.com/catalog")
+    KioskSession.create!(kiosk: replacement, host: "replacement-host", started_at: 15.minutes.ago)
+
+    actor = users(:two)
+    grant = actor.user_permissions.first
+    grant.kiosks << original
+    report = Admin::UsageReport.new(user: actor, params: { kiosk_group: original_group.id.to_s }, helpers: ApplicationController.helpers)
+    assert_equal [usage.id], report.sessions.map(&:id)
+
+    grant.kiosks = [replacement]
+    report = Admin::UsageReport.new(user: actor, params: {}, helpers: ApplicationController.helpers)
+    assert_equal ["replacement-host"], report.sessions.map(&:host)
+  end
 end
