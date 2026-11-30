@@ -1,21 +1,23 @@
 # app/models/user.rb
 class User < ApplicationRecord
-  # ——————————————————————————————————————————
-  # find-or-create by omniauth, but only authorized google domain accounts
+  class GoogleAccountConflict < StandardError; end
+
   def self.from_omniauth(auth)
-    return nil unless auth&.info
+    return unless auth&.provider == "google_oauth2" && auth.info && auth.uid.present?
 
     email = auth.info.email.to_s.downcase
-    return nil unless email.end_with?("@#{GOOGLE_DOMAIN}")
+    return unless email.end_with?("@#{GOOGLE_DOMAIN}")
 
-    # first_or_initialize so we update name/avatar on every login
-    where(email: email).first_or_initialize.tap do |u|
-      u.name      = auth.info.name
-      u.image_url = auth.info.image
-      # first time through, make them a plain user
-      u.admin = false if u.new_record?
-      u.save!
+    profile = { email: email, name: auth.info.name, image_url: auth.info.image }
+    user = find_or_create_by!(google_uid: auth.uid) do |new_user|
+      new_user.assign_attributes(profile)
     end
+    user.update!(profile) unless user.previously_new_record?
+    user
+  rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotUnique
+    # The email can already belong to a legacy account or a different subject.
+    # Only an operator can establish a legacy binding.
+    raise GoogleAccountConflict, "This staff account needs an administrator to verify its Google identity.", cause: nil
   end
 
   def full_name
@@ -93,12 +95,6 @@ class User < ApplicationRecord
   private
 
   def auto_provision_default_permission
-    # Look up whatever “starter” role you want new users to have.
-    # You might seed your permissions table with a name like 'staff' or 'guest'.
-    default = Permission.find_by(name: 'staff') 
-    return unless default
-
-    # Create the join record; they start with zero kiosk_groups.
-    user_permissions.create(permission: default)
+    user_permissions.create!(permission: Permission.find_or_create_by!(name: "staff"))
   end
 end

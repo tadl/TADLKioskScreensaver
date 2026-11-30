@@ -16,6 +16,9 @@ class SessionsController < ApplicationController
       reset_session
       redirect_to root_path, alert: "Only #{GOOGLE_DOMAIN} accounts allowed"
     end
+  rescue User::GoogleAccountConflict => error
+    reset_session
+    redirect_to login_path, alert: error.message
   end
 
   def failure

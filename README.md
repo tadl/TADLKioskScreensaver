@@ -91,6 +91,20 @@ bin/rails runner 'User.find_by!(email: "you@example.com").update!(admin: true)'
 
 Production deployments must mount `storage/` persistently so uploaded slides survive container replacement.
 
+### Linking existing Google accounts on upgrade
+
+Staff sign-in uses the Google account's permanent identifier. Existing sessions continue to work, and each existing staff account needs a one-time binding before its next Google sign-in. New accounts receive their binding and initial staff role at first sign-in.
+
+1. From a trusted Workspace directory, verify that the current person is the original owner of each existing app account and obtain their Google user ID. Include the bootstrap administrator. Omit departed staff and reassigned addresses from this import for separate account review. [Workspace Directory user lookup](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users/get)
+2. Prepare a private CSV outside the repository, with the header `email,google_uid`. Use each person's existing app email and verified Google user ID. Keep IDs as text so spreadsheet software preserves every digit.
+3. After the migration adds `users.google_uid`, run the following from the release containing the new task, connected to the intended database. To keep sign-in available throughout deployment, import during the release step before switching web traffic.
+
+   ```sh
+   bin/rails users:link_google_accounts < /private/path/staff-google-ids.csv
+   ```
+
+The import is transactional and safe to repeat. Conflicting bindings and unknown addresses report the CSV row for correction. On a later email change within the staff domain, the same Google identity keeps its existing permissions.
+
 ## Contributing
 
 The custom Tailwind admin is implemented on `codex/tailwind-admin-refactor`.

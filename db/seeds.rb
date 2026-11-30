@@ -7,7 +7,7 @@
 #   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
 #     MovieGenre.find_or_create_by!(name: genre_name)
 #   end
-%w[admin manage_kiosks manage_kioskgroups manage_slides manage_users].each do |perm|
+%w[staff admin manage_kiosks manage_kioskgroups manage_slides manage_users].each do |perm|
   Permission.find_or_create_by!(name: perm) do |p|
     p.description = case perm
     when 'admin'             then 'Full access to everything'

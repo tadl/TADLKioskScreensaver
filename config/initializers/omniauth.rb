@@ -13,7 +13,6 @@ OmniAuth.config.allowed_request_methods = [:post]
 Rails.application.config.middleware.use OmniAuth::Builder do
   google_id     = ENV['GOOGLE_CLIENT_ID']
   google_secret = ENV['GOOGLE_CLIENT_SECRET']
-  google_domain = ENV['GOOGLE_DOMAIN']
 
   if google_id.present? && google_secret.present?
     provider :google_oauth2,
@@ -21,7 +20,7 @@ Rails.application.config.middleware.use OmniAuth::Builder do
       google_secret,
       {
         scope:  'userinfo.email,userinfo.profile',
-        hd:     google_domain,
+        hd:     GOOGLE_DOMAIN,
         prompt: 'select_account',
       }
   else

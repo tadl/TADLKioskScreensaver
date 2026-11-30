@@ -72,7 +72,7 @@ class Admin::DirectUploadsControllerTest < ActionDispatch::IntegrationTest
 
   def sign_in(user)
     Rails.application.env_config["omniauth.auth"] = OmniAuth::AuthHash.new(
-      provider: "test", uid: "synthetic-upload-user",
+      provider: "google_oauth2", uid: user.google_uid,
       info: { email: user.email, name: user.name }
     )
     stub_const(Object, :GOOGLE_DOMAIN, "example.com") { get "/auth/test/callback" }

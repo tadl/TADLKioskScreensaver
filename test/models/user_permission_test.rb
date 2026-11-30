@@ -63,6 +63,18 @@ class UserPermissionTest < ActiveSupport::TestCase
     assert_not @target.reload.admin?
   end
 
+  test "renaming a permission cannot change which role means administrator" do
+    role = UserPermission.create!(user: @target, permission: @admin_permission)
+    assert_not @admin_permission.update(name: "former_admin")
+    assert_predicate @target.reload, :admin?
+    role.destroy!
+    assert_not @target.reload.admin?
+
+    @admin_permission.reload.destroy!
+    assert_not @manage_users.update(name: "admin")
+    assert @manage_users.update(name: "renamed_custom_role")
+  end
+
   test "moving an admin role synchronizes both users" do
     role = UserPermission.create!(user: @target, permission: @admin_permission)
     role.update!(user: @manager)

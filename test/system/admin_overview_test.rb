@@ -20,7 +20,7 @@ class AdminOverviewTest < ApplicationSystemTestCase
     ).fetch("identifier")
     user = users(:one)
     Rails.application.env_config["omniauth.auth"] = OmniAuth::AuthHash.new(
-      provider: "test", uid: "synthetic-overview", info: { email: user.email, name: user.name }
+      provider: "google_oauth2", uid: user.google_uid, info: { email: user.email, name: user.name }
     )
     stub_const(Object, :GOOGLE_DOMAIN, "example.com") { visit "/auth/test/callback" }
     assert_current_path admin_root_path
