@@ -55,6 +55,20 @@ class Api::KiosksControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, KioskLog.where(kiosk_id: "nucpac01").count
   end
 
+  test "request instrumentation excludes telemetry payloads on success and authentication failure" do
+    captured = []
+    subscriber = ->(event) { captured << event.payload.fetch(:params) }
+    ActiveSupport::Notifications.subscribed(subscriber, "start_processing.action_controller") do
+      payload = { kiosk_id: "example-host", events: [{ message: "synthetic-log-marker" }] }
+      post api_kiosks_logs_url, params: payload.to_json, headers: @headers
+      assert_response :success
+      post api_kiosks_logs_url, params: payload.to_json, headers: @headers.except("X-Kiosk-Key")
+      assert_response :unauthorized
+    end
+    assert_equal 2, captured.length
+    assert_not_includes captured.to_json, "synthetic-log-marker"
+  end
+
   test "accepts authenticated heartbeat payloads" do
     post api_kiosks_heartbeat_url,
       params: {

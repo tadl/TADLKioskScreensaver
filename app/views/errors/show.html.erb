@@ -29,6 +29,7 @@
     <%= image_tag "tadl-logo.svg", alt: "TADL Logo", class: "logo" %>
     <div class="code accent"><%= @code %></div>
     <div class="message"><%= @message %></div>
+    <% if @code >= 500 %><p>Request ID <%= request.request_id %></p><% end %>
     <p><%= link_to "Return home", main_app.root_path,
           style: "color: #FDB813; text-decoration: underline;" %></p>
   </div>

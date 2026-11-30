@@ -27,7 +27,7 @@ class Admin::KioskHostDetailsTest < ActiveSupport::TestCase
       level: "info",
       message: "Loaded",
       raw_payload: {
-        "event" => { "kind" => "browser", "tab_url" => "https://example.com" },
+        "event" => { "kind" => "browser", "tab_url" => "https://example.com?search=synthetic#fragment" },
         "envelope" => { "sent_at" => "2026-05-04T12:01:30Z" },
         "request" => { "remote_ip" => "127.0.0.1" }
       }

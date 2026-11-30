@@ -8,8 +8,12 @@ class Api::KiosksController < ActionController::API
   class InvalidPayload < StandardError; end
   class PayloadTooLarge < StandardError; end
 
-  # If you want Rails logs tagged, etc., you can inherit from ApplicationController,
-  # but then you must handle CSRF. ActionController::API keeps it simple.
+  # These endpoints read their own size-limited JSON body. Keep Rails from
+  # parsing it again and publishing device payloads to the request log.
+  def dispatch(name, request, response)
+    request.request_parameters = {}
+    super
+  end
 
   before_action :authenticate_psk!
 
@@ -37,7 +41,9 @@ class Api::KiosksController < ActionController::API
     hb.save!
 
     render json: { ok: true }
-  rescue JSON::ParserError, InvalidPayload => e
+  rescue JSON::ParserError
+    render json: { ok: false, error: "invalid JSON" }, status: :bad_request
+  rescue InvalidPayload => e
     render json: { ok: false, error: e.message.presence || "invalid JSON" }, status: :bad_request
   rescue PayloadTooLarge
     render json: { ok: false, error: "payload too large" }, status: :content_too_large
@@ -59,7 +65,9 @@ class Api::KiosksController < ActionController::API
     ).insert!
 
     render json: { ok: true, inserted: inserted }
-  rescue JSON::ParserError, InvalidPayload => e
+  rescue JSON::ParserError
+    render json: { ok: false, error: "invalid JSON" }, status: :bad_request
+  rescue InvalidPayload => e
     render json: { ok: false, error: e.message.presence || "invalid JSON" }, status: :bad_request
   rescue PayloadTooLarge
     render json: { ok: false, error: "payload too large" }, status: :content_too_large
