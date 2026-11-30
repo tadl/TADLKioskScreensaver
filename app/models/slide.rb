@@ -5,6 +5,11 @@ class Slide < ApplicationRecord
   has_and_belongs_to_many :kiosks
   has_one_attached :image
 
+  PLAYER_IMAGE_TYPES = {
+    jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
+    avif: "image/avif", bmp: "image/bmp", ico: "image/vnd.microsoft.icon"
+  }.freeze
+
   # Defaults
   before_validation :set_default_title
   before_validation :set_default_display_seconds
@@ -16,7 +21,7 @@ class Slide < ApplicationRecord
   validate  :image_must_be_attached
   validate  :start_date_before_end_date
   validate  :fallback_must_be_admin_managed
-  validate  :image_must_be_exactly_1080p, if: -> { image.attached? || pending_attachable.present? }
+  validate  :image_must_be_exactly_1080p, if: -> { image.attached? }
 
   scope :fallbacks, -> { where(fallback: true) }
   scope :with_image, -> { joins(:image_attachment) }
@@ -64,8 +69,9 @@ class Slide < ApplicationRecord
   def to_s = display_label
 
   def image_metadata
-    ensure_blob_dimensions_cached
-    image.metadata.slice("width", "height", "content_type")
+    return {} unless image.attached?
+    read_dimensions_now unless image.blob.metadata["width"] && image.blob.metadata["height"]
+    image.blob.metadata.slice("width", "height", "content_type")
   rescue
     {}
   end
@@ -97,7 +103,7 @@ class Slide < ApplicationRecord
   end
 
   def image_must_be_attached
-    return if image.attached? || pending_attachable.present?
+    return if image.attached?
 
     errors.add(:image, "must be attached")
   end
@@ -106,7 +112,7 @@ class Slide < ApplicationRecord
     w, h = read_dimensions_now
 
     if w.nil? || h.nil?
-      errors.add(:image, "couldn’t be analyzed. Please try again.")
+      errors.add(:image, "must be a readable image supported by the kiosk browser")
       return
     end
 
@@ -115,73 +121,64 @@ class Slide < ApplicationRecord
     end
   rescue => e
     Rails.logger.warn("[ImageDimensions] #{e.class}: #{e.message}")
-    errors.add(:image, "couldn’t be analyzed. Please try again.")
+    errors.add(:image, "must be a readable image supported by the kiosk browser")
   end
 
   def read_dimensions_now
-    if (att = pending_attachable)
-      if att.respond_to?(:tempfile)
-        path = att.tempfile.path
-        if defined?(FastImage)
-          if (size = FastImage.size(path))
-            return [size[0], size[1]]
-          end
-        end
-        if defined?(MiniMagick)
-          img = MiniMagick::Image.open(path)
-          return [img.width, img.height]
-        end
-      elsif att.is_a?(ActiveStorage::Blob)
-        return read_dims_from_blob(att)
-      end
-    end
-
-    return read_dims_from_blob(image.blob) if image.attached? && image.blob.present?
-
-    [nil, nil]
-  end
-
-  def read_dims_from_blob(blob)
-    return [blob.metadata["width"], blob.metadata["height"]] if blob.metadata["width"] && blob.metadata["height"]
-
-    dims = nil
-    blob.open(tmpdir: Dir.tmpdir) do |file|
-      if defined?(FastImage)
-        if (size = FastImage.size(file.path))
-          dims = [size[0], size[1]]
-        end
-      end
-      if dims.nil? && defined?(MiniMagick)
-        img  = MiniMagick::Image.open(file.path)
-        dims = [img.width, img.height]
-      end
-    end
-
-    if dims && dims.compact.size == 2
-      w, h = dims
-      blob.update!(metadata: blob.metadata.merge("width" => w, "height" => h))
-    end
-
-    dims || [nil, nil]
-  end
-
-  def pending_attachable
+    blob = image.blob
     change = attachment_changes["image"]
-    change&.attachable
-  rescue
-    nil
+    # Previously published images retain their existing metadata on ordinary edits.
+    if !change && blob.metadata["width"] && blob.metadata["height"]
+      return blob.metadata.values_at("width", "height")
+    end
+
+    dimensions = with_image_path(change&.attachable, blob) do |path|
+      info = FastImage.new(path)
+      next info.size || MiniMagick::Image.new(path).dimensions unless change
+
+      content_type = PLAYER_IMAGE_TYPES[info.type]
+      next unless content_type
+      next unless (size = info.size)
+      next size unless size == [1920, 1080]
+
+      # Reading the pixel signature forces a decode. Headers alone can survive
+      # a truncated upload. Select the first frame for animated images.
+      MiniMagick.identify do |command|
+        command.format "%#"
+        command << "#{path}[0]"
+      end
+      blob.content_type = content_type
+      size
+    end
+    if dimensions
+      blob.metadata = blob.metadata.merge("width" => dimensions.first, "height" => dimensions.last)
+      blob.save! if blob.persisted? && blob.changed?
+    end
+    dimensions
   end
 
-  def ensure_blob_dimensions_cached
-    return unless image.attached? && image.blob.present?
-    return if image.blob.metadata["width"].present? && image.blob.metadata["height"].present?
+  def with_image_path(attachable, blob, &block)
+    return yield attachable.tempfile.path if attachable.respond_to?(:tempfile)
 
-    w, h = read_dims_from_blob(image.blob)
-    if w && h && (!image.blob.metadata["width"] || !image.blob.metadata["height"])
-      image.blob.update!(metadata: image.blob.metadata.merge("width" => w, "height" => h))
+    case attachable
+    when File, Pathname
+      yield attachable.to_path
+    when Hash
+      io = attachable.fetch(:io)
+      return yield io.path if io.respond_to?(:path)
+
+      Tempfile.create("slide-image") do |file|
+        io.rewind
+        IO.copy_stream(io, file)
+        file.flush
+        yield file.path
+      ensure
+        io.rewind
+      end
+    else
+      # Existing blobs, including direct-upload signed IDs, are in storage.
+      blob.open { |file| block.call(file.path) }
     end
-  rescue => e
-    Rails.logger.debug("[ImageDimensions] cache fail: #{e.class}: #{e.message}")
   end
 
   # Defaults

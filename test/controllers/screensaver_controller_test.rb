@@ -128,6 +128,19 @@ class ScreensaverControllerTest < ActionDispatch::IntegrationTest
     assert_equal "opac", status.state
   end
 
+  test "assigned and fallback decks preload everything needed to build their public payload" do
+    kiosk = kiosks(:two)
+    fallback = create_slide_with_image!(title: "Fallback", fallback: true)
+    assigned = create_slide_with_image!(title: "Assigned")
+    [fallback, assigned].each do |expected|
+      kiosk.slides << assigned if expected == assigned
+      slides = ScreensaverSlideDeck.new(kiosk: kiosk).slides.load
+      assert_no_queries do
+        assert_equal [expected.title], Slide.screensaver_payload(slides, "https://example.org").pluck(:title)
+      end
+    end
+  end
+
   test "fallback slides respect their display dates" do
     active = create_slide_with_image!(title: "Active Fallback", fallback: true)
     create_slide_with_image!(

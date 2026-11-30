@@ -13,13 +13,11 @@ module ActiveSupport
 
     def build_slide_with_image(attributes = {})
       Slide.new(attributes).tap do |slide|
-        blob = ActiveStorage::Blob.create_and_upload!(
-          io: StringIO.new("fake image bytes"),
-          filename: "#{attributes.fetch(:title, 'slide').parameterize}.jpg",
-          content_type: "image/jpeg",
-          metadata: { width: 1920, height: 1080 },
-          identify: false
-        )
+        blob = File.open(file_fixture("slide.png")) do |io|
+          ActiveStorage::Blob.create_and_upload!(io: io,
+            filename: "#{attributes.fetch(:title, 'slide').parameterize}.png",
+            content_type: "image/png")
+        end
         slide.image.attach(blob)
       end
     end

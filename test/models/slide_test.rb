@@ -33,6 +33,26 @@ class SlideTest < ActiveSupport::TestCase
     assert_equal Date.current, slide.start_date
   end
 
+  test "a new attachment is measured from the uploaded file" do
+    Tempfile.create(["small", ".png"]) do |file|
+      MiniMagick.convert { |cmd| cmd.size "20x10"; cmd << "xc:navy"; cmd << file.path }
+      blob = ActiveStorage::Blob.create_and_upload!(io: file, filename: "small.png",
+        content_type: "image/png", metadata: { width: 1920, height: 1080 })
+      slide = Slide.new(image: blob.signed_id)
+      assert_not slide.valid?
+      assert_includes slide.errors[:image], "must be exactly 1920×1080 (got 20×10)"
+    ensure
+      blob&.purge
+    end
+  end
+
+  test "rejects a truncated PNG even when its header has the correct dimensions" do
+    slide = Slide.new(image: { io: StringIO.new(file_fixture("slide.png").binread.first(40)),
+      filename: "incomplete.png", content_type: "image/png" })
+    assert_not slide.valid?
+    assert_includes slide.errors[:image], "must be a readable image supported by the kiosk browser"
+  end
+
   test "requires an image" do
     slide = Slide.new(title: "Missing Image")
 

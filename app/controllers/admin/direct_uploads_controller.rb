@@ -8,6 +8,13 @@ class Admin::DirectUploadsController < ActiveStorage::DirectUploadsController
 
   private
 
+  # Analysis metadata is server-owned. Preserve the protocol's custom metadata.
+  def blob_args
+    attributes = super
+    attributes[:metadata] = attributes[:metadata].slice("custom") if attributes[:metadata]
+    attributes
+  end
+
   def authorize_slide_upload
     user = User.find_by(id: session[:user_id])
     return head :unauthorized unless user

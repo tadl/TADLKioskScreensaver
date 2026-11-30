@@ -49,6 +49,11 @@ class ScreensaverTest < ApplicationSystemTestCase
     assert_title "Kiosk Screensaver", exact: true
 
     assert_selector "#screensaver-image[alt='New Content']"
+    assert_equal [1920, 1080], page.evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      const image = document.querySelector("#screensaver-image");
+      image.decode().then(() => done([image.naturalWidth, image.naturalHeight]), () => done([]));
+    JS
     assert_no_text "No slides scheduled"
   end
 

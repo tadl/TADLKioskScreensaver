@@ -8,8 +8,8 @@
     </div>
     <div class="admin-field">
       <%= f.label :image %>
-      <%= f.file_field :image, accept: "image/*" %>
-      <p class="admin-field-hint">Upload an image exactly 1920 × 1080 pixels. The original is kept at full resolution.</p>
+      <%= f.file_field :image, accept: Slide::PLAYER_IMAGE_TYPES.values.join(",") %>
+      <p class="admin-field-hint">Upload a 1920 × 1080 PNG, JPEG, GIF, WebP, AVIF, BMP or ICO. The original is kept at full resolution.</p>
       <% if @record.image_attachment&.persisted? %>
         <div class="admin-form-preview">
           <%= admin_thumbnail(@record, size: 360) %>
