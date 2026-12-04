@@ -31,9 +31,8 @@ end
 # terminating a worker in development environments.
 worker_timeout 3600 if ENV.fetch("RAILS_ENV", "development") == "development"
 
-# Specifies the `port` that Puma will listen on to receive requests; default is 3000.
-port ENV.fetch("PORT")
-#bind "tcp://0.0.0.0:#{ENV.fetch('PORT'){3000}}"
+# Dokku forwards HTTP to the web process over IPv4.
+bind "tcp://0.0.0.0:#{ENV.fetch('PORT')}"
 
 # Specifies the `environment` that Puma will run in.
 environment rails_env
