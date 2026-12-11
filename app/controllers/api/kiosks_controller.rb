@@ -25,20 +25,13 @@ class Api::KiosksController < ActionController::API
 
     ts = parse_time(payload["ts"]) || Time.zone.now
 
-    hb = KioskHeartbeat.find_or_initialize_by(kiosk_id: kiosk_id)
-    hb.last_seen_at   = ts
-    hb.uptime_seconds = payload["uptime_seconds"]
-    hb.kiosk_service  = payload["kiosk_service"]
-
-    pid_count = chromium_pid_count(payload)
-    hb.chromium_pids = pid_count unless pid_count.nil?
-
-    hb.chromium_devtools_ok   = payload["chromium_devtools_ok"]
-    hb.chromium_devtools_http = payload["chromium_devtools_http"].to_s.presence
-    hb.chromium_devtools_ms   = payload["chromium_devtools_ms"]
-
-    hb.raw_payload = payload
-    hb.save!
+    KioskHeartbeat.record!(
+      kiosk_id: kiosk_id, last_seen_at: ts, raw_payload: payload,
+      uptime_seconds: payload["uptime_seconds"], kiosk_service: payload["kiosk_service"],
+      chromium_pids: chromium_pid_count(payload), chromium_devtools_ok: payload["chromium_devtools_ok"],
+      chromium_devtools_http: payload["chromium_devtools_http"].to_s.presence,
+      chromium_devtools_ms: payload["chromium_devtools_ms"]
+    )
 
     render json: { ok: true }
   rescue JSON::ParserError

@@ -90,6 +90,24 @@ class Api::KiosksControllerTest < ActionDispatch::IntegrationTest
     assert_equal "healthy", heartbeat.raw_payload["wireguard_status"]
   end
 
+  test "late heartbeats preserve newer diagnostics and missing process counts retain their value" do
+    now = Time.current.change(usec: 0)
+    last = { kiosk_id: "example-host", ts: now.iso8601, chromium_pid_count: 4, kiosk_service: "running" }
+    post api_kiosks_heartbeat_url, params: last.to_json, headers: @headers
+    assert_response :success
+    heartbeat = KioskHeartbeat.find_by!(kiosk_id: "example-host")
+    snapshot = heartbeat.attributes
+
+    post api_kiosks_heartbeat_url, params: last.merge(ts: 2.minutes.ago.iso8601, chromium_pid_count: 1, kiosk_service: "starting").to_json, headers: @headers
+    assert_response :success
+    assert_equal snapshot, heartbeat.reload.attributes
+
+    post api_kiosks_heartbeat_url, params: { kiosk_id: "example-host", ts: (now + 1.second).iso8601, kiosk_service: "ready" }.to_json, headers: @headers
+    assert_response :success
+    assert_equal "ready", heartbeat.reload.kiosk_service
+    assert_equal 4, heartbeat.chromium_pids
+  end
+
   test "invalid heartbeat timestamps use receipt time" do
     freeze_time do
       post api_kiosks_heartbeat_url,
