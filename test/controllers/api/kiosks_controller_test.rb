@@ -108,6 +108,42 @@ class Api::KiosksControllerTest < ActionDispatch::IntegrationTest
     assert_equal 4, heartbeat.chromium_pids
   end
 
+  test "a kiosk clock ahead of the server cannot block corrected heartbeats" do
+    freeze_time
+    sample = { kiosk_id: "clock-host", ts: 12.hours.from_now.utc.iso8601, kiosk_service: "starting" }
+    post api_kiosks_heartbeat_url, params: sample.to_json, headers: @headers
+    assert_response :success
+    heartbeat = KioskHeartbeat.find_by!(kiosk_id: "clock-host")
+    assert_equal Time.current, heartbeat.last_seen_at
+    assert_equal sample[:ts], heartbeat.raw_payload["ts"]
+
+    travel 1.minute
+    post api_kiosks_heartbeat_url, params: sample.merge(ts: Time.current.iso8601, kiosk_service: "ready").to_json, headers: @headers
+    assert_response :success
+    assert_equal "ready", heartbeat.reload.kiosk_service
+    assert_equal Time.current, heartbeat.last_seen_at
+  end
+
+  test "a future-dated heartbeat already stored recovers without accepting stale reports" do
+    freeze_time
+    heartbeat = KioskHeartbeat.create!(kiosk_id: "clock-host", last_seen_at: 12.hours.from_now,
+      updated_at: 2.minutes.ago, kiosk_service: "starting")
+
+    sample = { kiosk_id: heartbeat.kiosk_id, kiosk_service: "delayed" }
+    post api_kiosks_heartbeat_url, params: sample.merge(ts: 3.minutes.ago.iso8601).to_json, headers: @headers
+    assert_response :success
+    assert_equal "starting", heartbeat.reload.kiosk_service
+
+    post api_kiosks_heartbeat_url, params: sample.merge(ts: 1.minute.ago.utc.iso8601, kiosk_service: "ready").to_json, headers: @headers
+    assert_response :success
+    assert_equal "ready", heartbeat.reload.kiosk_service
+    assert_equal 1.minute.ago, heartbeat.last_seen_at
+
+    post api_kiosks_heartbeat_url, params: sample.merge(ts: 90.seconds.ago.iso8601).to_json, headers: @headers
+    assert_response :success
+    assert_equal "ready", heartbeat.reload.kiosk_service
+  end
+
   test "invalid heartbeat timestamps use receipt time" do
     freeze_time do
       post api_kiosks_heartbeat_url,

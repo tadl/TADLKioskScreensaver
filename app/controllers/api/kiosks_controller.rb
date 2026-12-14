@@ -2,7 +2,6 @@
 
 class Api::KiosksController < ActionController::API
   MAX_BODY_BYTES = 1.megabyte
-  MAX_CLOCK_SKEW = 1.day
   MAX_EVENT_AGE = 1.year
 
   class InvalidPayload < StandardError; end
@@ -23,10 +22,11 @@ class Api::KiosksController < ActionController::API
 
     kiosk_id = validated_kiosk_id(payload)
 
-    ts = parse_time(payload["ts"]) || Time.zone.now
+    received_at = Time.current
+    ts = heartbeat_time(payload["ts"], received_at)
 
     KioskHeartbeat.record!(
-      kiosk_id: kiosk_id, last_seen_at: ts, raw_payload: payload,
+      kiosk_id: kiosk_id, last_seen_at: ts, updated_at: received_at, raw_payload: payload,
       uptime_seconds: payload["uptime_seconds"], kiosk_service: payload["kiosk_service"],
       chromium_pids: chromium_pid_count(payload), chromium_devtools_ok: payload["chromium_devtools_ok"],
       chromium_devtools_http: payload["chromium_devtools_http"].to_s.presence,
@@ -107,16 +107,11 @@ class Api::KiosksController < ActionController::API
     kiosk_id
   end
 
-  def parse_time(val)
-    return nil if val.blank?
-
-    parsed = Time.zone.parse(val.to_s)
-    return nil unless parsed
-    return nil if parsed < MAX_EVENT_AGE.ago || parsed > MAX_CLOCK_SKEW.from_now
-
-    parsed
+  def heartbeat_time(value, received_at)
+    parsed = Time.zone.parse(value.to_s)
+    parsed&.between?(received_at - MAX_EVENT_AGE, received_at) ? parsed : received_at
   rescue ArgumentError, TypeError
-    nil
+    received_at
   end
 
   def chromium_pid_count(payload)
